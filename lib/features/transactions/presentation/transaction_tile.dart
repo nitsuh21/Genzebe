@@ -33,6 +33,24 @@ String transactionTitle(TransactionRecord record) {
   return categoryInfoFor(record.categoryId).label;
 }
 
+/// "telebirr" / "CBE" for SMS rows (the sender is the account the money
+/// moved through); "Manual" otherwise.
+String transactionSourceLabel(TransactionRecord record) {
+  switch (record.source) {
+    case TransactionSource.sms:
+      final sender = record.smsSender?.trim();
+      if (sender == null || sender.isEmpty) return 'SMS';
+      final institution = institutionForSender(sender);
+      return institution == EthiopianInstitution.unknown
+          ? sender
+          : institutionInfo(institution).shortName;
+    case TransactionSource.manual:
+      return 'Manual';
+    case TransactionSource.sync:
+      return 'Synced';
+  }
+}
+
 /// Neutral colour for own-transfer amounts: the money didn't come or go.
 const kOwnTransferColor = Color(0xFF3B8DD6);
 
@@ -80,7 +98,7 @@ class TransactionTile extends ConsumerWidget {
     final subtitleParts = <String>[
       if (title != info.label) info.label,
       if (maybeOwnTransfer) 'Own transfer?',
-      _sourceLabel(record),
+      transactionSourceLabel(record),
       if (showDate) relativeDayLabel(record.occurredAt),
     ];
 
@@ -163,24 +181,6 @@ class TransactionTile extends ConsumerWidget {
         child: tile,
       ),
     );
-  }
-
-  /// "telebirr" / "CBE" for SMS rows (the sender is the account the money
-  /// moved through); "Manual" otherwise.
-  String _sourceLabel(TransactionRecord record) {
-    switch (record.source) {
-      case TransactionSource.sms:
-        final sender = record.smsSender?.trim();
-        if (sender == null || sender.isEmpty) return 'SMS';
-        final institution = institutionForSender(sender);
-        return institution == EthiopianInstitution.unknown
-            ? sender
-            : institutionInfo(institution).shortName;
-      case TransactionSource.manual:
-        return 'Manual';
-      case TransactionSource.sync:
-        return 'Synced';
-    }
   }
 }
 

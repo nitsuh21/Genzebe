@@ -7,6 +7,7 @@ import 'package:genzeb/design_system/widgets.dart';
 import 'package:genzeb/features/reports/application/report_service.dart';
 import 'package:genzeb/features/transactions/domain/models/transaction_models.dart';
 import 'package:genzeb/features/transactions/presentation/add_transaction_sheet.dart';
+import 'package:genzeb/features/transactions/presentation/ledger_search.dart';
 import 'package:genzeb/features/transactions/presentation/transaction_detail_sheet.dart';
 import 'package:genzeb/features/transactions/presentation/transaction_tile.dart';
 
@@ -38,6 +39,40 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   /// First day of the month shown when [_period] is `thisMonth`; the
   /// stepper moves it so any past month is one tap away.
   DateTime _monthAnchor = firstOfMonth(DateTime.now());
+
+  final _searchController = TextEditingController();
+  bool _searching = false;
+
+  /// The period to go back to when search closes.
+  _LedgerPeriod _periodBeforeSearch = _LedgerPeriod.thisMonth;
+
+  LedgerSearch _search = LedgerSearch(FlowAnalysis.empty);
+
+  String get _query => _searching ? _searchController.text.trim() : '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Search covers all time: whoever is looking for a payment rarely knows
+  /// which month it was in. The period button can still narrow it.
+  void _openSearch() {
+    setState(() {
+      _periodBeforeSearch = _period;
+      _period = _LedgerPeriod.all;
+      _searching = true;
+    });
+  }
+
+  void _closeSearch() {
+    setState(() {
+      _searchController.clear();
+      _period = _periodBeforeSearch;
+      _searching = false;
+    });
+  }
 
   bool get _isCurrentMonth => _monthAnchor == firstOfMonth(DateTime.now());
 
@@ -138,21 +173,47 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final selectedInstitutionCodes =
         ref.watch(selectedInstitutionCodesProvider);
     final safeBottom = MediaQuery.of(context).viewPadding.bottom;
+    final onLedgerTab = ref.watch(homeTabProvider) == 1;
+    if (!identical(_search.flows, flows)) _search = LedgerSearch(flows);
+    final query = _query;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showAddTransactionSheet(context, ref),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add'),
-      ),
+      floatingActionButton: _searching
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FloatingActionButton(
+                  // Two buttons on one screen can't share the default tag.
+                  heroTag: 'ledger-search',
+                  tooltip: 'Search',
+                  backgroundColor: theme.cardTheme.color,
+                  foregroundColor: theme.colorScheme.primary,
+                  onPressed: _openSearch,
+                  child: const Icon(Icons.search_rounded),
+                ),
+                const SizedBox(height: 12),
+                FloatingActionButton.extended(
+                  onPressed: () => showAddTransactionSheet(context, ref),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add'),
+                ),
+              ],
+            ),
       body: transactionsAsync.when(
+        // A background sync must not swap the list for a spinner and take
+        // the keyboard away mid-word.
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
         data: (allRecords) {
           final records = allRecords
               .where((record) => _matches(record, flows))
               .where(_matchesPeriod)
+              .where(
+                  (record) => query.isEmpty || _search.matches(record, query))
               .toList()
             ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
           final net = records.fold<int>(
@@ -163,11 +224,23 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Text(
-                  'Ledger',
-                  style: theme.textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                child: SizedBox(
+                  height: 48,
+                  child: _searching
+                      ? _SearchField(
+                          controller: _searchController,
+                          onChanged: () => setState(() {}),
+                          onClose: _closeSearch,
+                        )
+                      : Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Ledger',
+                            style: theme.textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
                 ),
               ),
               // One compact filter bar — no horizontal scrolling. Each button
@@ -247,32 +320,62 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
               ),
               Expanded(
-                child: records.isEmpty
-                    ? _EmptyLedger(
-                        // Filters hiding existing rows is a different story
-                        // from a genuinely empty ledger.
-                        filtered: allRecords.isNotEmpty,
-                        periodLabel: _period == _LedgerPeriod.thisMonth
-                            ? formatMonth(_monthAnchor)
-                            : _periodLabel(_period).toLowerCase(),
-                        onShowAll: () => setState(() {
-                          _period = _LedgerPeriod.all;
-                          _filter = _LedgerFilter.all;
-                        }),
-                        onAdd: () => showAddTransactionSheet(context, ref),
+                child: records.isEmpty && query.isNotEmpty
+                    ? _NoMatches(
+                        query: query,
+                        // Null when no filter is hiding anything.
+                        onClearFilters: _filter == _LedgerFilter.all &&
+                                _period == _LedgerPeriod.all &&
+                                selectedInstitutionCodes.isEmpty
+                            ? null
+                            : () {
+                                clearInstitutionFilters(ref);
+                                setState(() {
+                                  _filter = _LedgerFilter.all;
+                                  _period = _LedgerPeriod.all;
+                                });
+                              },
                       )
-                    : RefreshIndicator(
-                        onRefresh: () async => refreshAppData(ref),
-                        child: _GroupedList(
-                          records: records,
-                          bottomInset: safeBottom,
-                        ),
-                      ),
+                    : records.isEmpty
+                        ? _EmptyLedger(
+                            // Filters hiding existing rows is a different story
+                            // from a genuinely empty ledger.
+                            filtered: allRecords.isNotEmpty,
+                            periodLabel: _period == _LedgerPeriod.thisMonth
+                                ? formatMonth(_monthAnchor)
+                                : _periodLabel(_period).toLowerCase(),
+                            onShowAll: () => setState(() {
+                              _period = _LedgerPeriod.all;
+                              _filter = _LedgerFilter.all;
+                            }),
+                            onAdd: () => showAddTransactionSheet(context, ref),
+                          )
+                        : RefreshIndicator(
+                            onRefresh: () async => refreshAppData(ref),
+                            child: _GroupedList(
+                              // A different set of rows starts at the top.
+                              key: ValueKey(
+                                (query, _filter, _period, _monthAnchor),
+                              ),
+                              records: records,
+                              bottomInset: safeBottom,
+                            ),
+                          ),
               ),
             ],
           );
         },
       ),
+    );
+
+    // Back closes the search first. The tab check matters because every tab
+    // stays mounted: an open search here must not swallow Back elsewhere.
+    return PopScope(
+      canPop: !(_searching && onLedgerTab),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: scaffold,
     );
   }
 
@@ -555,6 +658,7 @@ int _countedMinor(TransactionRecord record, FlowAnalysis flows) {
 
 class _GroupedList extends ConsumerWidget {
   const _GroupedList({
+    super.key,
     required this.records,
     required this.bottomInset,
   });
@@ -617,8 +721,91 @@ class _GroupedList extends ConsumerWidget {
     });
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 104 + bottomInset),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      // Room to scroll the last row clear of the floating buttons.
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 172 + bottomInset),
       children: children,
+    );
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({
+    required this.controller,
+    required this.onChanged,
+    required this.onClose,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            autocorrect: false,
+            textInputAction: TextInputAction.search,
+            onChanged: (_) => onChanged(),
+            // Otherwise the keyboard comes back after closing a row's sheet.
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            decoration: InputDecoration(
+              hintText: 'Name, amount, bank…',
+              fillColor: theme.cardTheme.color,
+              contentPadding: EdgeInsets.zero,
+              prefixIcon: const Icon(Icons.search_rounded),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Close search',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: onClose,
+        ),
+      ],
+    );
+  }
+}
+
+class _NoMatches extends StatelessWidget {
+  const _NoMatches({required this.query, required this.onClearFilters});
+
+  final String query;
+  final VoidCallback? onClearFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(32, 64, 32, 32),
+      children: [
+        Icon(
+          Icons.search_off_rounded,
+          size: 48,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'No matches for “$query”',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        if (onClearFilters != null) ...[
+          const SizedBox(height: 16),
+          Center(
+            child: FilledButton.tonal(
+              onPressed: onClearFilters,
+              child: const Text('Clear filters'),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
