@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:genzeb/app/providers.dart';
+import 'package:genzeb/design_system/sheets.dart';
 import 'package:genzeb/features/reports/application/report_service.dart'
     show isOutflowType;
 import 'package:genzeb/features/transactions/domain/models/categories.dart';
@@ -36,10 +37,8 @@ Future<CategoryPick?> showCategoryDirectionPicker(
   String? current,
   bool allowDirectionSwitch = true,
 }) {
-  return showModalBottomSheet<CategoryPick>(
+  return showAppSheet<CategoryPick>(
     context: context,
-    useSafeArea: true,
-    showDragHandle: true,
     builder: (_) => _PickerSheet(
       initialExpense: isExpense,
       current: current,

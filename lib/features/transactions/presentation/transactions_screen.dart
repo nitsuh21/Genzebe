@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:genzeb/app/providers.dart';
 import 'package:genzeb/core/utils/formatters.dart';
+import 'package:genzeb/design_system/sheets.dart';
 import 'package:genzeb/design_system/widgets.dart';
 import 'package:genzeb/features/reports/application/report_service.dart';
 import 'package:genzeb/features/transactions/domain/models/transaction_models.dart';
@@ -332,10 +333,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     List<InstitutionFilterOption> options,
   ) async {
     if (options.isEmpty) return;
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         return Consumer(
@@ -386,10 +385,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     required List<_SheetOption<T>> options,
     required T current,
   }) {
-    return showModalBottomSheet<T>(
+    return showAppSheet<T>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         return SingleChildScrollView(

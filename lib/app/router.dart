@@ -38,32 +38,31 @@ class HomeShell extends ConsumerWidget {
           ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: (i) =>
-              ref.read(homeTabProvider.notifier).state = i,
-          destinations: [
-            NavigationDestination(
-                icon: const Icon(Icons.home_outlined), label: strings.navHome),
-            NavigationDestination(
-                icon: const Icon(Icons.swap_horiz), label: strings.navLedger),
-            NavigationDestination(
-                icon: const Icon(Icons.savings_outlined),
-                label: strings.navBudget),
-            NavigationDestination(
-                icon: const Icon(Icons.bar_chart), label: strings.navReports),
-            NavigationDestination(
-              icon: Badge.count(
-                count: pendingReview,
-                isLabelVisible: pendingReview > 0,
-                child: const Icon(Icons.person_outline_rounded),
-              ),
-              label: strings.navProfile,
+      // NavigationBar keeps its own items above the system nav bar; no outer
+      // SafeArea, so its background runs under the system buttons too.
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (i) =>
+            ref.read(homeTabProvider.notifier).state = i,
+        destinations: [
+          NavigationDestination(
+              icon: const Icon(Icons.home_outlined), label: strings.navHome),
+          NavigationDestination(
+              icon: const Icon(Icons.swap_horiz), label: strings.navLedger),
+          NavigationDestination(
+              icon: const Icon(Icons.savings_outlined),
+              label: strings.navBudget),
+          NavigationDestination(
+              icon: const Icon(Icons.bar_chart), label: strings.navReports),
+          NavigationDestination(
+            icon: Badge.count(
+              count: pendingReview,
+              isLabelVisible: pendingReview > 0,
+              child: const Icon(Icons.person_outline_rounded),
             ),
-          ],
-        ),
+            label: strings.navProfile,
+          ),
+        ],
       ),
     );
   }

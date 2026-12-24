@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:genzeb/app/providers.dart';
 import 'package:genzeb/core/utils/formatters.dart';
+import 'package:genzeb/design_system/sheets.dart';
 import 'package:genzeb/features/ai/application/ai_assistant_service.dart';
 import 'package:genzeb/features/budget/application/budget_service.dart';
 import 'package:genzeb/features/budget/domain/models/budget.dart';
@@ -1320,10 +1321,9 @@ class _CategorySplit extends StatelessWidget {
 }
 
 Future<void> showBudgetEditor(BuildContext context, {Budget? existing}) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
     builder: (_) => _BudgetEditorSheet(existing: existing),
   );
 }
