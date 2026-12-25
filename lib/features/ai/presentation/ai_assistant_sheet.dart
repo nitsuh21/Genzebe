@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:genzeb/app/providers.dart';
+import 'package:genzeb/design_system/sheets.dart';
 import 'package:genzeb/features/ai/application/ai_assistant_service.dart';
 
 Future<void> showAiAssistant(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
     builder: (_) => const _AiAssistantSheet(),
   );
@@ -186,7 +186,6 @@ class _AiAssistantSheetState extends ConsumerState<_AiAssistantSheet> {
                   : const SizedBox.shrink(),
               orElse: () => const SizedBox.shrink(),
             ),
-            SizedBox(height: MediaQuery.of(context).viewPadding.bottom),
           ],
         ),
       ),

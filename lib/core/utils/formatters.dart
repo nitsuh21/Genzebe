@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 final _moneyFormat = NumberFormat.currency(symbol: 'ETB ', decimalDigits: 2);
 final _plainFormat = NumberFormat('#,##0.00');
 final _dayFormat = DateFormat('EEE, MMM d');
+final _dayYearFormat = DateFormat('MMM d, yyyy');
 final _monthFormat = DateFormat('MMMM yyyy');
 final _shortMonthFormat = DateFormat('MMM');
 final _timeFormat = DateFormat('h:mm a');
@@ -73,5 +74,7 @@ String relativeDayLabel(DateTime date) {
   if (diff == 0) return 'Today';
   if (diff == 1) return 'Yesterday';
   if (diff < 7 && diff > 0) return DateFormat('EEEE').format(date);
+  // Without the year, last March would read like this one.
+  if (date.year != now.year) return _dayYearFormat.format(date);
   return _dayFormat.format(date);
 }

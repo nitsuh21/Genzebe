@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:genzeb/app/providers.dart';
 import 'package:genzeb/core/utils/formatters.dart';
+import 'package:genzeb/design_system/sheets.dart';
 import 'package:genzeb/features/reports/application/report_service.dart';
 import 'package:genzeb/features/transactions/domain/models/categories.dart';
 import 'package:genzeb/features/transactions/domain/models/transaction_models.dart';
@@ -16,10 +17,8 @@ Future<void> showTransactionDetail(
   WidgetRef ref,
   TransactionRecord record,
 ) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
-    useSafeArea: true,
-    showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => _DetailSheet(record: record, hostContext: context),
   );

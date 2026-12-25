@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:genzeb/app/providers.dart';
 import 'package:genzeb/core/config/app_config.dart';
 import 'package:genzeb/core/l10n/app_strings.dart';
+import 'package:genzeb/design_system/sheets.dart';
 import 'package:genzeb/features/account/domain/models/account_models.dart';
 import 'package:genzeb/features/account/presentation/banks_screen.dart';
 import 'package:genzeb/features/account/presentation/privacy_policy_screen.dart';
@@ -532,11 +533,9 @@ void _showPlansSheet(
   String currentPlanCode,
   AppStrings strings,
 ) {
-  showModalBottomSheet<void>(
+  showAppSheet<void>(
     context: context,
     isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       return DraggableScrollableSheet(
@@ -746,10 +745,8 @@ void _showPickerSheet<T>({
   required List<_PickerOption<T>> options,
   required ValueChanged<T> onSelected,
 }) {
-  showModalBottomSheet<void>(
+  showAppSheet<void>(
     context: context,
-    useSafeArea: true,
-    showDragHandle: true,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       return Padding(
@@ -1046,10 +1043,8 @@ Future<bool?> _showConfirmSheet(
   required String body,
   required String confirmLabel,
 }) {
-  return showModalBottomSheet<bool>(
+  return showAppSheet<bool>(
     context: context,
-    useSafeArea: true,
-    showDragHandle: true,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       return Padding(

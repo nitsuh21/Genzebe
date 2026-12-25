@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:genzeb/app/providers.dart';
 import 'package:genzeb/core/l10n/app_strings.dart';
 import 'package:genzeb/core/utils/formatters.dart';
+import 'package:genzeb/design_system/sheets.dart';
 import 'package:genzeb/design_system/widgets.dart';
 import 'package:genzeb/features/ai/application/ai_assistant_service.dart';
 import 'package:genzeb/features/reports/application/report_service.dart';
@@ -139,10 +140,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Future<void> _pickPeriod() async {
-    final picked = await showModalBottomSheet<_ReportPeriod>(
+    final picked = await showAppSheet<_ReportPeriod>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         return SingleChildScrollView(
@@ -197,10 +196,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     List<InstitutionFilterOption> options,
   ) async {
     if (options.isEmpty) return;
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         return Consumer(
@@ -580,11 +577,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
         );
 
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         return DraggableScrollableSheet(
           expand: false,
@@ -682,11 +677,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         .toList()
       ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         return DraggableScrollableSheet(
           expand: false,
