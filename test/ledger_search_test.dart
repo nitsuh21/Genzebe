@@ -87,6 +87,26 @@ void main() {
       expect(hit(r, 'telebirr'), isFalse);
     });
 
+    test('finds a manual entry by the bank of its account', () {
+      final byAccount = LedgerSearch(
+        FlowAnalysis.empty,
+        accounts: [
+          Account(
+            id: 'a',
+            name: 'Salary account',
+            kind: 'bank',
+            createdAt: DateTime(2026),
+            institutionCode: 'cbe',
+          ),
+        ],
+      );
+      final r = _record('1', note: 'Rent');
+      expect(byAccount.matches(r, 'cbe'), isTrue);
+      expect(byAccount.matches(r, 'commercial bank'), isTrue);
+      expect(byAccount.matches(r, 'salary'), isTrue);
+      expect(byAccount.matches(r, 'telebirr'), isFalse);
+    });
+
     test('SMS body is searched for references, not boilerplate', () {
       final r = _record(
         '1',

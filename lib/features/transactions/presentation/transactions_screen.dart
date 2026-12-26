@@ -174,7 +174,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         ref.watch(selectedInstitutionCodesProvider);
     final safeBottom = MediaQuery.of(context).viewPadding.bottom;
     final onLedgerTab = ref.watch(homeTabProvider) == 1;
-    if (!identical(_search.flows, flows)) _search = LedgerSearch(flows);
+    final accounts =
+        ref.watch(accountsProvider).valueOrNull ?? const <Account>[];
+    if (!identical(_search.flows, flows) ||
+        !identical(_search.accounts, accounts)) {
+      _search = LedgerSearch(flows, accounts: accounts);
+    }
     final query = _query;
 
     final scaffold = Scaffold(

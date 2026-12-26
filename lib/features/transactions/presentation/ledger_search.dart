@@ -12,9 +12,11 @@ import 'package:genzeb/features/transactions/presentation/transaction_tile.dart'
 /// Reading the merchant out of an SMS is regex work, so each row's text is
 /// built once and reused on every keystroke.
 class LedgerSearch {
-  LedgerSearch(this.flows);
+  LedgerSearch(this.flows, {this.accounts = const []});
 
   final FlowAnalysis flows;
+  final List<Account> accounts;
+  late final _accountById = {for (final a in accounts) a.id: a};
   final Map<TransactionRecord, String> _textByRecord = Map.identity();
   final Map<TransactionRecord, String> _smsByRecord = Map.identity();
 
@@ -72,6 +74,9 @@ class LedgerSearch {
   String _textFor(TransactionRecord record) {
     final sender = record.smsSender?.trim() ?? '';
     final institution = institutionForSender(sender);
+    // Rows added by hand have no sender; their account names the bank.
+    final account = _accountById[record.accountId];
+    final accountBank = institutionInfoForCode(account?.institutionCode);
     return [
       transactionTitle(record),
       categoryInfoFor(record.categoryId).label,
@@ -80,6 +85,11 @@ class LedgerSearch {
       sender,
       if (institution != EthiopianInstitution.unknown)
         institutionInfo(institution).name,
+      if (account != null) account.name,
+      if (accountBank.id != EthiopianInstitution.unknown) ...[
+        accountBank.shortName,
+        accountBank.name,
+      ],
       // Newlines keep a word from matching across two fields.
     ].join('\n').toLowerCase();
   }
