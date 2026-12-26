@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:genzeb/app/app.dart';
 import 'package:genzeb/app/providers.dart';
+import 'package:genzeb/core/utils/formatters.dart';
 import 'package:genzeb/features/alerts/data/money_alert_repositories.dart';
 import 'package:genzeb/features/budget/data/in_memory_budget_repository.dart';
 import 'package:genzeb/features/reports/application/report_service.dart';
@@ -13,6 +14,7 @@ import 'package:genzeb/features/transactions/data/in_memory_ledger_repository.da
 import 'package:genzeb/features/transactions/domain/models/money.dart';
 import 'package:genzeb/features/transactions/domain/models/transaction_models.dart';
 import 'package:genzeb/features/transactions/presentation/ledger_search.dart';
+import 'package:genzeb/features/transactions/presentation/transactions_screen.dart';
 
 TransactionRecord _record(
   String id, {
@@ -173,6 +175,43 @@ void main() {
     await tester.enterText(find.byType(TextField), 'shop');
     await tester.pumpAndSettle();
     expect(find.text('Shop 0').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a month picked while searching does not stick', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'intro_seen': true,
+      'sms_setup_done': true,
+    });
+    final ledger = InMemoryLedgerRepository();
+    await ledger.saveTransaction(_record('new', note: 'Tomoca'));
+    await tester.pumpWidget(_app(ledger));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ledger'));
+    await tester.pumpAndSettle();
+    final now = DateTime.now();
+    final thisMonth = formatMonth(now);
+    final lastMonth = formatMonth(DateTime(now.year, now.month - 1));
+    final inLedger = find.byType(TransactionsScreen);
+    Finder ledgerText(String text) =>
+        find.descendant(of: inLedger, matching: find.text(text));
+    expect(ledgerText(thisMonth), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    await tester.tap(ledgerText('All time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: inLedger,
+      matching: find.byIcon(Icons.chevron_left_rounded),
+    ));
+    await tester.pumpAndSettle();
+    expect(ledgerText(lastMonth), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pumpAndSettle();
+    expect(ledgerText(thisMonth), findsOneWidget);
   });
 
   testWidgets('search reaches past months, and Back restores the month',

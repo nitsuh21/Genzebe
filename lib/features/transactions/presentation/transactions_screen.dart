@@ -43,8 +43,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   final _searchController = TextEditingController();
   bool _searching = false;
 
-  /// The period to go back to when search closes.
-  _LedgerPeriod _periodBeforeSearch = _LedgerPeriod.thisMonth;
+  /// What to go back to when search closes. The month and range are kept
+  /// too, since both can be changed while searching.
+  ({_LedgerPeriod period, DateTime month, DateTimeRange? range})? _beforeSearch;
 
   LedgerSearch _search = LedgerSearch(FlowAnalysis.empty);
 
@@ -60,7 +61,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   /// which month it was in. The period button can still narrow it.
   void _openSearch() {
     setState(() {
-      _periodBeforeSearch = _period;
+      _beforeSearch =
+          (period: _period, month: _monthAnchor, range: _customRange);
       _period = _LedgerPeriod.all;
       _searching = true;
     });
@@ -69,7 +71,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   void _closeSearch() {
     setState(() {
       _searchController.clear();
-      _period = _periodBeforeSearch;
+      if (_beforeSearch case final before?) {
+        _period = before.period;
+        _monthAnchor = before.month;
+        _customRange = before.range;
+      }
       _searching = false;
     });
   }
