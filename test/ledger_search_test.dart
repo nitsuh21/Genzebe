@@ -99,6 +99,25 @@ void main() {
       expect(hit(r, '900'), isFalse);
     });
 
+    test('a balance in the SMS is not the amount', () {
+      final r = _record(
+        '1',
+        note: 'Rent',
+        minor: 20000,
+        sender: 'CBE',
+        snippet: 'Debited with ETB200.00 to 251911234567. Total 100200.15. '
+            'Your Current Balance is ETB 12,345.00. Loan 150000 birr. '
+            'https://apps.cbe.com.et:100/?id=FT26140R3T8P13572468',
+      );
+      expect(hit(r, '200'), isTrue);
+      expect(hit(r, '12,345'), isFalse);
+      expect(hit(r, '12,345.00'), isFalse);
+      expect(hit(r, '100200'), isFalse);
+      expect(hit(r, '150000'), isFalse);
+      expect(hit(r, '251911234567'), isTrue);
+      expect(hit(r, 'ft26140r3t8p'), isTrue);
+    });
+
     test('finds own transfers by label', () {
       final own = LedgerSearch(
         const FlowAnalysis(internalIds: {'1'}, pairFeeByOutflowId: {}),

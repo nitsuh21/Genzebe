@@ -16,10 +16,19 @@ class LedgerSearch {
 
   final FlowAnalysis flows;
   final Map<TransactionRecord, String> _textByRecord = Map.identity();
+  final Map<TransactionRecord, String> _smsByRecord = Map.identity();
 
   static final _whitespace = RegExp(r'\s+');
   static final _amount = RegExp(r'^\d[\d,]*(\.\d{0,2})?$');
   static final _digit = RegExp(r'\d');
+
+  /// Money as bank messages write it: "320 birr", "ETB5,000.00", "6746.14".
+  static final _money = RegExp(
+    r'\b\d[\d,]*(?:\.\d+)?\s*(?:birr\b|ብር)'
+    r'|(?:\b(?:etb|birr|br)|ብር)[\s.:-]*\d[\d,]*(?:\.\d+)?'
+    r'|\b\d[\d,]*\.\d{1,2}(?!\d)'
+    r'|\b\d{1,3}(?:,\d{3})+\b',
+  );
   static const _currencyWords = {'etb', 'birr', 'br', 'ብር'};
 
   bool matches(TransactionRecord record, String query) {
@@ -39,12 +48,16 @@ class LedgerSearch {
     final text = _textByRecord[record] ??= _textFor(record);
     if (text.contains(word)) return true;
     if (_amount.hasMatch(word) && _matchesAmount(record, word)) return true;
-    // The rest of the SMS is boilerplate and balances, so it is only searched
-    // for things that look like a reference, phone or account number.
-    return word.length >= 6 &&
-        _digit.hasMatch(word) &&
-        (record.smsSnippet?.toLowerCase().contains(word) ?? false);
+    // The rest of the SMS is boilerplate, so it is only searched for things
+    // that look like a reference, phone or account number.
+    if (word.length < 6 || !_digit.hasMatch(word)) return false;
+    return (_smsByRecord[record] ??= _smsWithoutMoney(record)).contains(word);
   }
+
+  /// Balances and fees go, or searching 12,345 would find every payment
+  /// that happened to leave that much in the account.
+  String _smsWithoutMoney(TransactionRecord record) =>
+      (record.smsSnippet ?? '').toLowerCase().replaceAll(_money, '\n');
 
   /// "500" finds any 500-something-cents amount but not 5,000.
   bool _matchesAmount(TransactionRecord record, String word) {
