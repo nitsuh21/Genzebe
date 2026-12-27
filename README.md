@@ -12,6 +12,9 @@ Features:
   sure about. Nothing about your SMS ever leaves the device; corrections you
   make are remembered as rules and applied on every future sync.
 - Transaction ledger for SMS and manual entries, persisted in on-device SQLite.
+- Copy as prompt: turns the Ledger rows on screen (any bank, date, type or
+  search) into text to paste into an AI chat. Genzeb itself sends nothing;
+  SMS text, balances and account numbers are left out.
 - Budgets with category/institution scoping, dashboard, and monthly reports.
 - Optional AI assistant (Gemini) for questions about your finances. Only an
   aggregated summary of your ledger is sent — never SMS text.

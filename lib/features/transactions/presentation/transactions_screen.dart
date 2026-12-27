@@ -7,6 +7,8 @@ import 'package:genzeb/design_system/widgets.dart';
 import 'package:genzeb/features/reports/application/report_service.dart';
 import 'package:genzeb/features/transactions/domain/models/transaction_models.dart';
 import 'package:genzeb/features/transactions/presentation/add_transaction_sheet.dart';
+import 'package:genzeb/features/transactions/presentation/copy_prompt_sheet.dart';
+import 'package:genzeb/features/transactions/presentation/ledger_prompt.dart';
 import 'package:genzeb/features/transactions/presentation/ledger_search.dart';
 import 'package:genzeb/features/transactions/presentation/transaction_detail_sheet.dart';
 import 'package:genzeb/features/transactions/presentation/transaction_tile.dart';
@@ -106,47 +108,57 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     }
   }
 
-  bool _matchesPeriod(TransactionRecord record) {
-    final day = DateTime(
-      record.occurredAt.year,
-      record.occurredAt.month,
-      record.occurredAt.day,
-    );
+  /// The `[start, end)` days shown, or null for all time.
+  (DateTime, DateTime)? _periodRange() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    DateTime dayAfter(DateTime day, [int days = 1]) =>
+        DateTime(day.year, day.month, day.day + days);
     switch (_period) {
       case _LedgerPeriod.today:
-        return day == today;
+        return (today, dayAfter(today));
       case _LedgerPeriod.yesterday:
-        return day == today.subtract(const Duration(days: 1));
+        return (dayAfter(today, -1), today);
       case _LedgerPeriod.thisWeek:
-        final weekStart = today.subtract(Duration(days: today.weekday - 1));
-        final weekEnd = weekStart.add(const Duration(days: 7));
-        return !day.isBefore(weekStart) && day.isBefore(weekEnd);
+        final weekStart = dayAfter(today, 1 - today.weekday);
+        return (weekStart, dayAfter(weekStart, 7));
       case _LedgerPeriod.thisMonth:
-        return day.year == _monthAnchor.year && day.month == _monthAnchor.month;
+        return (
+          _monthAnchor,
+          DateTime(_monthAnchor.year, _monthAnchor.month + 1, 1),
+        );
       // Trailing windows ending today — a calendar quarter/half-year would
       // include months that haven't happened yet.
       case _LedgerPeriod.quarter:
-        final (start, end) = trailingMonths(today, 3);
-        return !day.isBefore(start) && day.isBefore(end);
+        return trailingMonths(today, 3);
       case _LedgerPeriod.semiAnnual:
-        final (start, end) = trailingMonths(today, 6);
-        return !day.isBefore(start) && day.isBefore(end);
+        return trailingMonths(today, 6);
       case _LedgerPeriod.custom:
         final range = _customRange;
-        if (range == null) return true;
-        final start =
-            DateTime(range.start.year, range.start.month, range.start.day);
-        final end = DateTime(
-          range.end.year,
-          range.end.month,
-          range.end.day,
-        ).add(const Duration(days: 1));
-        return !day.isBefore(start) && day.isBefore(end);
+        if (range == null) return null;
+        return (DateUtils.dateOnly(range.start), dayAfter(range.end));
       case _LedgerPeriod.all:
-        return true;
+        return null;
     }
+  }
+
+  bool _inRange(TransactionRecord record, (DateTime, DateTime)? range) {
+    if (range == null) return true;
+    final (start, end) = range;
+    return !record.occurredAt.isBefore(start) &&
+        record.occurredAt.isBefore(end);
+  }
+
+  /// Every bank picked, by name: "3 banks" would tell a chat nothing.
+  String _bankNames(
+    List<InstitutionFilterOption> options,
+    Set<String> selected,
+  ) {
+    if (selected.isEmpty) return 'All';
+    final labelByCode = {for (final o in options) o.code: o.label};
+    return [
+      for (final code in selected) labelByCode[code] ?? code.toUpperCase(),
+    ].join(', ');
   }
 
   Future<void> _pickDateRange() async {
@@ -220,9 +232,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
         data: (allRecords) {
+          final range = _periodRange();
           final records = allRecords
               .where((record) => _matches(record, flows))
-              .where(_matchesPeriod)
+              .where((record) => _inRange(record, range))
               .where(
                   (record) => query.isEmpty || _search.matches(record, query))
               .toList()
@@ -312,15 +325,19 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: Row(
                   children: [
-                    Text(
-                      records.length == 1
-                          ? '1 transaction'
-                          : '${records.length} transactions',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    Expanded(
+                      child: Text(
+                        records.length == 1
+                            ? '1 transaction'
+                            : '${records.length} transactions',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Text(
                       formatSignedMinorEtb(net),
                       style: theme.textTheme.titleSmall?.copyWith(
@@ -330,6 +347,40 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   ],
                 ),
               ),
+              if (records.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        foregroundColor: theme.colorScheme.primary,
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      label: const Text('Copy as prompt'),
+                      // Exactly the rows listed, whatever filter is on.
+                      onPressed: () => showCopyPromptSheet(
+                        context,
+                        LedgerPrompt(
+                          records: records,
+                          flows: flows,
+                          dates: range == null
+                              ? 'All time'
+                              : formatDayRange(range.$1, range.$2),
+                          banks: _bankNames(
+                            institutionOptionsAsync.valueOrNull ?? const [],
+                            selectedInstitutionCodes,
+                          ),
+                          show: _filter == _LedgerFilter.all
+                              ? null
+                              : _filterLabel(_filter),
+                          search: query,
+                          accounts: accounts,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Expanded(
                 child: records.isEmpty && query.isNotEmpty
                     ? _NoMatches(

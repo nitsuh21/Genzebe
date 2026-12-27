@@ -160,7 +160,7 @@ class ReportService {
       startInclusive: startInclusive,
       endExclusive: endExclusive,
     );
-    return _toMonthlyReport(scoped, flows: flows);
+    return totalsFor(scoped, flows: flows);
   }
 
   /// Everything the Reports page needs for one period, in a single pass.
@@ -176,10 +176,10 @@ class ReportService {
       startInclusive: startInclusive,
       endExclusive: endExclusive,
     );
-    final totals = _toMonthlyReport(scoped, flows: flows);
+    final totals = totalsFor(scoped, flows: flows);
 
     final length = endExclusive.difference(startInclusive);
-    final previous = _toMonthlyReport(
+    final previous = totalsFor(
       _filterByRange(
         transactions,
         startInclusive: startInclusive.subtract(length),
@@ -303,8 +303,8 @@ class ReportService {
       startInclusive: previousStart,
       endExclusive: previousEnd,
     );
-    final currentTotals = _toMonthlyReport(currentMonth, flows: flows);
-    final previousTotals = _toMonthlyReport(previousMonth, flows: flows);
+    final currentTotals = totalsFor(currentMonth, flows: flows);
+    final previousTotals = totalsFor(previousMonth, flows: flows);
     final currentNet = currentTotals.netMinor;
     final previousNet = previousTotals.netMinor;
     final netDeltaPct = previousNet == 0
@@ -372,7 +372,7 @@ class ReportService {
       for (var i = months - 1; i >= 0; i--)
         () {
           final monthStart = DateTime(now.year, now.month - i, 1);
-          final totals = _toMonthlyReport(
+          final totals = totalsFor(
             _filterByRange(
               transactions,
               startInclusive: monthStart,
@@ -499,11 +499,12 @@ class ReportService {
     return 0;
   }
 
-  MonthlyReport _toMonthlyReport(
+  /// Adds up [records]. [flows] must come from the full ledger, or a
+  /// transfer whose other leg is not in [records] counts as spending.
+  static MonthlyReport totalsFor(
     List<TransactionRecord> records, {
-    FlowAnalysis? flows,
+    required FlowAnalysis flows,
   }) {
-    final analysis = flows ?? analyzeFlows(records);
     final inScope = {for (final record in records) record.id};
     int income = 0;
     int expense = 0;
@@ -520,14 +521,14 @@ class ReportService {
         pending += 1;
         continue;
       }
-      fees += feesFor(entry, analysis);
+      fees += feesFor(entry, flows);
 
-      if (analysis.internalIds.contains(entry.id)) {
+      if (flows.internalIds.contains(entry.id)) {
         if (isOutflowType(entry.type)) {
           internal += entry.amount.minorUnits;
           // What the move cost — the pair's fee delta, or the receipt's
           // itemized charges for a one-sided transfer — is real money lost.
-          final lost = feesFor(entry, analysis);
+          final lost = feesFor(entry, flows);
           if (lost > 0) {
             expense += lost;
             categoryTotals.update(
@@ -539,7 +540,7 @@ class ReportService {
         } else {
           // Count each move once: an inflow only when its outflow leg is
           // outside this view (other period, filtered bank, or no SMS).
-          final partner = analysis.partnerById[entry.id];
+          final partner = flows.partnerById[entry.id];
           if (partner == null || !inScope.contains(partner)) {
             internal += entry.amount.minorUnits;
           }

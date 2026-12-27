@@ -59,6 +59,15 @@ DateTime firstOfMonth(DateTime date) => DateTime(date.year, date.month, 1);
 
 String formatDay(DateTime date) => _dayFormat.format(date);
 
+/// `Dec 1, 2026 – Dec 31, 2026` for `[start, end)`, or the one day.
+String formatDayRange(DateTime start, DateTime endExclusive) {
+  final last =
+      DateTime(endExclusive.year, endExclusive.month, endExclusive.day - 1);
+  final from = _dayYearFormat.format(start);
+  final to = _dayYearFormat.format(last);
+  return from == to ? from : '$from – $to';
+}
+
 String formatMonth(DateTime date) => _monthFormat.format(date);
 
 String formatShortMonth(DateTime date) => _shortMonthFormat.format(date);
